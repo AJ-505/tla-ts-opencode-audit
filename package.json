@@ -1,0 +1,9 @@
+{
+  "name": "tla-ts-opencode-audit",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "tla": "0.0.22",
+    "typescript": "^5.7.2"
+  }
+}

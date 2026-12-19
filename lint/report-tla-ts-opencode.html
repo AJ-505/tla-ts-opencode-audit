@@ -1,0 +1,936 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TLA-ts Audit of OpenCode</title>
+<style>
+  :root {
+    --bg: oklch(0.168 0.011 70);
+    --bg-deep: oklch(0.146 0.01 70);
+    --surface: oklch(0.213 0.013 70);
+    --surface-2: oklch(0.255 0.014 70);
+    --ink: oklch(0.915 0.014 84);
+    --ink-2: oklch(0.665 0.018 75);
+    --ink-3: oklch(0.545 0.016 74);
+    --line: oklch(0.295 0.014 70);
+    --line-2: oklch(0.245 0.013 70);
+    --signal: oklch(0.715 0.165 42);
+    --signal-ink: oklch(0.17 0.012 70);
+    --signal-soft: oklch(0.263 0.045 45);
+    --moss: oklch(0.75 0.13 138);
+    --moss-soft: oklch(0.253 0.038 138);
+    --alarm: oklch(0.72 0.15 25);
+    --alarm-soft: oklch(0.262 0.045 25);
+    --sky: oklch(0.75 0.12 235);
+    --sky-soft: oklch(0.253 0.04 235);
+    --flame: oklch(0.73 0.16 38);
+    --iris: oklch(0.73 0.13 282);
+    --mono: ui-monospace, "Fragment Mono", "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    --sans: "Familjen Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --r: 0.55rem;
+    --r-lg: 0.75rem;
+    --measure: 68ch;
+    --lift: 0 1px 2px oklch(0 0 0 / 0.35), 0 10px 28px -14px oklch(0 0 0 / 0.65);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    background-image: radial-gradient(ellipse 70% 46% at 50% -18%, oklch(0.715 0.165 42 / 0.1), transparent 72%);
+    background-repeat: no-repeat;
+  }
+
+  ::selection { background: var(--signal); color: var(--signal-ink); }
+  a { color: var(--signal); text-underline-offset: 3px; }
+  a:hover { color: oklch(0.82 0.14 55); }
+
+  .progress {
+    position: fixed; inset: 0 auto auto 0; height: 2px; width: 0;
+    background: var(--signal); z-index: 60; transition: width .08s linear;
+  }
+
+  nav {
+    position: sticky; top: 0; z-index: 50;
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    backdrop-filter: saturate(1.6) blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav .inner {
+    max-width: 62rem; margin: 0 auto; padding: .65rem 1.5rem;
+    display: flex; gap: 1.1rem; align-items: baseline; flex-wrap: wrap;
+  }
+  nav a {
+    color: var(--ink-2); text-decoration: none; font-size: .84rem;
+    padding-bottom: 2px; border-bottom: 1.5px solid transparent; white-space: nowrap;
+    transition: color .12s, border-color .12s;
+  }
+  nav a:hover { color: var(--ink); border-bottom-color: var(--line-2); }
+  nav a[aria-current="true"] { color: var(--ink); border-bottom-color: var(--signal); }
+
+  main { max-width: 62rem; margin: 0 auto; padding: 0 1.5rem 6rem; }
+
+  header.hero { padding: 3.75rem 0 1.25rem; border-bottom: 1px solid var(--line); }
+  h1 {
+    font-size: clamp(2rem, 5.4vw, 3.15rem); line-height: 1.06;
+    letter-spacing: -0.03em; font-weight: 650; margin: 0 0 .85rem; max-width: 20ch;
+  }
+  .lede { font-size: 1.12rem; color: var(--ink-2); max-width: var(--measure); margin: 0 0 1.6rem; }
+  .lede b { color: var(--ink); font-weight: 600; }
+  .meta { display: flex; flex-wrap: wrap; gap: .4rem .5rem; }
+  .meta span {
+    font-family: var(--mono); font-size: .72rem; color: var(--ink-3);
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: .18rem .65rem; background: var(--surface);
+  }
+
+  section { padding-top: 3.25rem; }
+  h2 {
+    font-size: 1.55rem; font-weight: 650; letter-spacing: -0.018em;
+    margin: 0 0 1.1rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line);
+  }
+  h2 .num {
+    font-family: var(--mono); font-size: .78rem; color: var(--signal);
+    font-variant-numeric: tabular-nums; margin-right: .7rem; vertical-align: 1px;
+  }
+  h3 { font-size: 1.02rem; font-weight: 650; letter-spacing: .004em; margin: 2rem 0 .55rem; }
+  h4 { font-size: .9rem; font-weight: 650; margin: 1.2rem 0 .4rem; color: var(--ink); }
+  p, li, ul, ol { max-width: var(--measure); }
+  p { margin: 0 0 1rem; }
+  ul, ol { padding-left: 1.25rem; }
+  li { margin-bottom: .5rem; }
+  strong, b { font-weight: 650; color: var(--ink); }
+
+  code {
+    font-family: var(--mono); font-size: .855em;
+    background: var(--line-2); border: 1px solid var(--line);
+    padding: .08em .34em; border-radius: 4px; word-break: break-word;
+  }
+  .codeblock { position: relative; margin: 0 0 1.2rem; }
+  .codeblock pre {
+    margin: 0; overflow-x: auto;
+    background: var(--bg-deep); border: 1px solid var(--line);
+    border-radius: var(--r); padding: 2.3rem 1rem 1rem;
+    font-family: var(--mono); font-size: .82rem; line-height: 1.65;
+  }
+  .codeblock pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+  .codeblock .copy {
+    position: absolute; top: .55rem; right: .55rem;
+    font-family: var(--mono); font-size: .68rem; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--ink-3);
+    background: var(--surface-2); border: 1px solid var(--line);
+    border-radius: 6px; padding: .22rem .5rem; cursor: pointer;
+    transition: color .12s, border-color .12s;
+  }
+  .codeblock .copy:hover { color: var(--ink); border-color: var(--signal); }
+
+  .callout {
+    border: 1px solid var(--line); border-left: 3px solid var(--signal);
+    background: var(--signal-soft); border-radius: 0 var(--r) var(--r) 0;
+    padding: 1.05rem 1.3rem; margin: 0 0 1.6rem;
+  }
+  .callout h3 { margin: 0 0 .45rem; }
+  .callout > :last-child { margin-bottom: 0; }
+  .callout.calm { border-left-color: var(--moss); background: var(--moss-soft); }
+  .callout.risk { border-left-color: var(--alarm); background: var(--alarm-soft); }
+  .callout.note { border-left-color: var(--sky); background: var(--sky-soft); }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--r-lg); padding: 1.25rem 1.4rem;
+    margin: 0 0 .9rem; box-shadow: var(--lift);
+  }
+  .card > :last-child { margin-bottom: 0; }
+  .card h3 { margin-top: 0; }
+  .card .kickerline {
+    display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+    font-family: var(--mono); font-size: .72rem; color: var(--ink-3);
+    margin-bottom: .55rem;
+  }
+
+  .tag {
+    display: inline-block; border-radius: 5px; padding: .1rem .45rem;
+    font-family: var(--mono); font-size: .66rem; font-weight: 600;
+    letter-spacing: .08em; text-transform: uppercase;
+  }
+  .tag[data-hue="signal"] { background: var(--signal-soft); color: var(--signal); }
+  .tag[data-hue="moss"]   { background: var(--moss-soft);   color: var(--moss); }
+  .tag[data-hue="alarm"]  { background: var(--alarm-soft);  color: var(--alarm); }
+  .tag[data-hue="sky"]    { background: var(--sky-soft);    color: var(--sky); }
+  .tag[data-hue="flame"]  { background: oklch(0.28 0.05 38); color: var(--flame); }
+  .tag[data-hue="iris"]   { background: oklch(0.28 0.04 282); color: var(--iris); }
+
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .9rem; }
+
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: .9rem; margin: 0 0 1.6rem; }
+  figure.shot {
+    margin: 0; min-width: 0; display: flex; flex-direction: column;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+    overflow: hidden; box-shadow: var(--lift);
+    transition: border-color .18s, transform .18s cubic-bezier(.3, .7, .4, 1);
+  }
+  figure.shot:hover { border-color: oklch(0.715 0.165 42 / 0.6); transform: translateY(-2px); }
+  figure.shot:has(.shot-open:focus-visible) { outline: 2px solid var(--signal); outline-offset: 3px; }
+  .shot-open { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: zoom-in; outline: none; }
+  figure.shot figcaption { cursor: zoom-in; }
+  .shot-frame { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; background: var(--bg-deep); border-bottom: 1px solid var(--line); }
+  .shot-frame img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; transition: transform .45s cubic-bezier(.3, .7, .4, 1); }
+  .shot-frame img.tall { object-fit: contain; }
+  figure.shot:hover .shot-frame img { transform: scale(1.035); }
+  .shot-n, .shot-zoom {
+    position: absolute; top: .55rem; z-index: 1; height: 1.5rem; border-radius: 6px;
+    display: inline-flex; align-items: center; gap: .3rem; padding: 0 .45rem;
+    font-family: var(--mono); font-size: .68rem; font-weight: 600; letter-spacing: .06em;
+    background: oklch(0.146 0.01 70 / 0.82); color: var(--ink); backdrop-filter: blur(6px);
+    border: 1px solid oklch(1 0 0 / 0.08);
+  }
+  .shot-n { left: .55rem; }
+  .shot-zoom { right: .55rem; opacity: 0; transform: translateY(-3px); transition: opacity .18s, transform .18s; }
+  .shot-zoom svg { width: .8rem; height: .8rem; }
+  figure.shot:hover .shot-zoom, .shot-open:focus-visible .shot-zoom { opacity: 1; transform: none; }
+  figure.shot figcaption { display: grid; gap: .25rem; padding: .75rem .95rem .9rem; }
+  .shot-title { font-size: .92rem; font-weight: 650; line-height: 1.35; color: var(--ink); }
+  .shot-desc {
+    font-size: .8rem; line-height: 1.5; color: var(--ink-2);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .shot .verdict-chip { justify-self: start; margin-bottom: .1rem; }
+  .verdict-chip {
+    display: inline-flex; align-items: center; gap: .35rem; border-radius: 5px; padding: .08rem .45rem;
+    font-family: var(--mono); font-size: .64rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  }
+  .verdict-chip::before { content: ""; width: .4rem; height: .4rem; border-radius: 50%; background: currentColor; }
+  .verdict-chip.pass { color: var(--moss); background: var(--moss-soft); }
+  .verdict-chip.fail { color: var(--alarm); background: var(--alarm-soft); }
+  .verdict-chip.skip { color: var(--ink-3); background: var(--line-2); }
+
+  .lightbox {
+    position: fixed; inset: 0; z-index: 100; display: grid;
+    grid-template-columns: minmax(0, 1fr) 23rem; grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "top top" "stage side" "strip strip";
+    background: oklch(0.12 0.008 70 / 0.94); backdrop-filter: blur(18px) saturate(1.2);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    opacity: 0; transition: opacity .2s ease;
+  }
+  .lightbox[hidden] { display: none; }
+  .lightbox.open { opacity: 1; }
+  .lb-top { grid-area: top; display: flex; align-items: center; gap: 1rem; padding: .85rem 1.1rem .85rem 1.4rem; border-bottom: 1px solid oklch(1 0 0 / 0.06); }
+  .lb-count { margin-right: auto; font-family: var(--mono); font-size: .95rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .lb-count small { color: var(--ink-3); font-size: .78rem; }
+  .lb-keys { display: flex; align-items: center; gap: .4rem; font-size: .76rem; color: var(--ink-3); }
+  .lb-keys kbd, .lb-side kbd {
+    font-family: var(--mono); font-size: .7rem; color: var(--ink-2); min-width: 1.35rem; text-align: center;
+    border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: .05rem .3rem; background: var(--surface);
+  }
+  .lb-btn {
+    display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 10px; cursor: pointer;
+    color: var(--ink); background: oklch(1 0 0 / 0.05); border: 1px solid oklch(1 0 0 / 0.09);
+    transition: background .15s, border-color .15s, transform .1s;
+  }
+  .lb-btn:hover { background: oklch(1 0 0 / 0.1); border-color: oklch(1 0 0 / 0.18); }
+  .lb-btn:active { transform: scale(.96); }
+  .lb-btn:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+  .lb-btn svg { width: 1.05rem; height: 1.05rem; }
+  .lb-side .verdict-chip { align-self: flex-start; }
+  .lb-stage { --px: 4.6rem; --py: 1.4rem; grid-area: stage; position: relative; min-height: 0; overflow: hidden; touch-action: pan-y; }
+  .lb-stage img {
+    position: absolute; inset: 0; margin: auto; display: block; width: auto; height: auto;
+    max-width: calc(100% - 2 * var(--px)); max-height: calc(100% - 2 * var(--py)); border-radius: 10px;
+    box-shadow: 0 30px 80px -30px oklch(0 0 0 / 0.9), 0 0 0 1px oklch(1 0 0 / 0.07);
+    cursor: zoom-in; transition: opacity .18s ease, transform .22s cubic-bezier(.3, .7, .4, 1);
+  }
+  .lb-stage img.swap { opacity: 0; transform: scale(.985); }
+  .lb-stage.zoomed { overflow: auto; padding: var(--py); text-align: center; }
+  .lb-stage.zoomed img { position: static; display: inline-block; max-width: none; max-height: none; cursor: zoom-out; }
+  .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 3rem; height: 3rem; border-radius: 50%; }
+  .lb-nav:active { transform: translateY(-50%) scale(.95); }
+  .lb-prev { left: 1rem; }
+  .lb-next { right: 1rem; }
+  .lb-stage.zoomed .lb-nav { position: fixed; }
+  .lb-side { grid-area: side; display: flex; flex-direction: column; gap: .9rem; padding: 1.6rem 1.5rem; border-left: 1px solid oklch(1 0 0 / 0.06); overflow-y: auto; }
+  .lb-side .lb-title { margin: 0; font-size: 1.3rem; color: var(--ink); font-weight: 650; line-height: 1.25; letter-spacing: -.015em; }
+  .lb-side .lb-desc { margin: 0; font-size: .95rem; line-height: 1.6; color: var(--ink-2); max-width: none; }
+  .lb-side .lb-meta { margin-top: auto; display: grid; gap: .5rem; font-size: .76rem; color: var(--ink-3); }
+  .lb-side .lb-meta span { display: flex; align-items: center; gap: .4rem; }
+  .lb-side .lb-file { font-family: var(--mono); font-size: .72rem; color: var(--ink-3); overflow-wrap: anywhere; }
+  .lb-strip { grid-area: strip; display: flex; gap: .55rem; padding: .8rem 1.2rem 1rem; overflow-x: auto; border-top: 1px solid oklch(1 0 0 / 0.06); scrollbar-width: thin; }
+  .lb-strip button {
+    flex: none; width: 6.5rem; aspect-ratio: 16 / 10; padding: 0; border-radius: 7px; overflow: hidden; cursor: pointer;
+    border: 1px solid oklch(1 0 0 / 0.1); background: var(--bg-deep); opacity: .5; transition: opacity .15s, border-color .15s;
+  }
+  .lb-strip button:hover { opacity: .85; }
+  .lb-strip button[aria-current="true"] { opacity: 1; border-color: var(--signal); box-shadow: 0 0 0 1px var(--signal); }
+  .lb-strip img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  body.lb-lock { overflow: hidden; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .9rem; }
+
+  .ba { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; margin: 0 0 1rem; }
+  .ba > div {
+    border: 1px solid var(--line); border-radius: var(--r);
+    padding: .9rem 1.05rem; background: var(--surface);
+  }
+  .ba .lbl {
+    font-family: var(--mono); font-size: .68rem; font-weight: 600;
+    letter-spacing: .1em; text-transform: uppercase; margin-bottom: .4rem;
+  }
+  .ba .before .lbl { color: var(--ink-3); }
+  .ba .after  .lbl { color: var(--signal); }
+  .ba p { margin: 0; font-size: .93rem; line-height: 1.55; }
+
+  .stat {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--r-lg); padding: 1rem 1.1rem;
+  }
+  .stat .n {
+    display: block; font-family: var(--mono); font-size: 1.65rem;
+    font-weight: 600; color: var(--signal); line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat .l { font-size: .82rem; color: var(--ink-2); margin-top: .2rem; }
+
+  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0 0 1rem; }
+  ol.steps > li {
+    counter-increment: s; position: relative;
+    padding: 0 0 .4rem 2.15rem; margin-bottom: .4rem;
+  }
+  ol.steps > li::before {
+    content: counter(s); position: absolute; left: 0; top: .1rem;
+    width: 1.4rem; height: 1.4rem; border-radius: 50%;
+    background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2);
+    font-family: var(--mono); font-size: .76rem; font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pathbox {
+    border: 1px solid var(--line); border-radius: var(--r-lg);
+    background: var(--surface); padding: 1.1rem 1.3rem; margin: 0 0 1rem;
+    box-shadow: var(--lift);
+  }
+  .pathbox h3 { margin: 0 0 .2rem; }
+  .pathbox .why { font-size: .85rem; color: var(--ink-3); margin: 0 0 .8rem; }
+  .verdict { display: grid; gap: .45rem; margin: .8rem 0 0; }
+  .verdict div { font-size: .9rem; padding: .5rem .7rem; border-radius: 6px; }
+  .verdict .good { background: var(--moss-soft); color: var(--moss); }
+  .verdict .bad  { background: var(--alarm-soft); color: var(--alarm); }
+
+  ol.risks { padding-left: 1.3rem; margin: 0; }
+  ol.risks > li { margin-bottom: 1.15rem; }
+  ol.risks > li::marker { color: var(--alarm); font-weight: 700; font-family: var(--mono); }
+  ol.risks b { font-weight: 650; }
+  .risk-sub { font-size: .9rem; color: var(--ink-2); margin: .3rem 0 0; }
+
+  .checks { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: .4rem 1.3rem; }
+  .check {
+    display: grid; grid-template-columns: 3.1rem minmax(0, 1fr);
+    gap: .2rem .75rem; align-items: start;
+    padding: .7rem 0; border-bottom: 1px solid var(--line-2);
+  }
+  .check:last-child { border-bottom: none; }
+  .check .mark {
+    font-family: var(--mono); font-size: .7rem; font-weight: 700;
+    letter-spacing: .1em; text-transform: uppercase;
+    border-radius: 5px; padding: .16rem 0; text-align: center;
+  }
+  .check.pass .mark { color: var(--moss); background: var(--moss-soft); }
+  .check.fail .mark { color: var(--alarm); background: var(--alarm-soft); }
+  .check.skip .mark { color: var(--ink-3); background: var(--line-2); }
+  .check .body { font-size: .93rem; padding-top: .1rem; }
+  .check .body p { margin: .2rem 0 0; font-size: .87rem; color: var(--ink-2); max-width: 72ch; }
+
+  table { width: 100%; border-collapse: collapse; margin: 0 0 1.2rem; font-size: .9rem; }
+  .tablewrap { overflow-x: auto; margin: 0 0 1.2rem; }
+  .tablewrap > table { margin: 0; min-width: 34rem; }
+  th, td { text-align: left; padding: .55rem .7rem; border-bottom: 1px solid var(--line-2); vertical-align: top; }
+  th { font-family: var(--mono); font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  tbody tr:hover { background: var(--surface); }
+  td code { font-size: .84em; }
+
+  .toc { margin: 0 0 1.6rem; }
+  .toc ol { list-style: none; padding: 0; display: grid; gap: .35rem; max-width: none; }
+  .toc li { margin: 0; }
+  .toc a {
+    display: flex; gap: .7rem; align-items: baseline;
+    padding: .4rem .7rem; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface); color: var(--ink-2); text-decoration: none;
+    font-size: .9rem; transition: border-color .12s, color .12s;
+  }
+  .toc a:hover { border-color: var(--signal); color: var(--ink); }
+  .toc .n { font-family: var(--mono); font-size: .74rem; color: var(--signal); }
+
+  footer {
+    border-top: 1px solid var(--line); margin-top: 3.5rem; padding-top: 1.5rem;
+    font-size: .83rem; color: var(--ink-3);
+  }
+  footer p { max-width: none; }
+
+  @media (max-width: 64rem) {
+    .lightbox { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "stage" "side" "strip"; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+    .lb-side { border-left: 0; border-top: 1px solid oklch(1 0 0 / 0.06); padding: 1rem 1.2rem; max-height: 32vh; gap: .5rem; }
+    .lb-side .lb-title { font-size: 1.05rem; }
+    .lb-side .lb-desc { font-size: .88rem; }
+    .lb-side .lb-meta { display: none; }
+  }
+  @media (max-width: 46rem) {
+    .lb-keys { display: none; }
+    .lb-stage { --px: .6rem; --py: .8rem; }
+    .lb-nav { width: 2.5rem; height: 2.5rem; top: auto; bottom: .8rem; transform: none; background: oklch(0.146 0.01 70 / 0.8); }
+    .lb-nav:active { transform: scale(.95); }
+    .lb-prev { left: .8rem; } .lb-next { right: .8rem; }
+    .lb-strip { padding: .6rem .8rem .8rem; }
+    .lb-strip button { width: 4.8rem; }
+    .shots { grid-template-columns: 1fr 1fr; gap: .6rem; }
+    figure.shot figcaption { padding: .6rem .7rem .7rem; }
+    .shot-desc { -webkit-line-clamp: 3; }
+  }
+  @media (max-width: 46rem) {
+    .ba { grid-template-columns: 1fr; }
+    h1 { max-width: none; }
+    html { scroll-padding-top: 7rem; }
+    .checks { padding: .4rem 1rem; }
+    .pathbox, .card { padding: 1rem 1.1rem; }
+  }
+  @media print {
+    body { background: #fff; color: #111; background-image: none; }
+    nav, .progress, .copy, .lightbox, .shot-zoom { display: none; }
+    figure.shot { box-shadow: none; break-inside: avoid; }
+    .shot-desc { -webkit-line-clamp: unset; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .lightbox, .lb-stage img, figure.shot, .shot-frame img, .shot-zoom { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+
+<nav>
+  <div class="inner">
+    <a href="#answer">Answer</a>
+    <a href="#detail">Detail</a>
+    <a href="#evidence">Evidence</a>
+    <a href="#risk">Risk</a>
+    <a href="#next">Next</a>
+  </div>
+</nav>
+
+<main>
+<header class="hero">
+  <h1>Two concurrency defects in opencode, and one incomplete fix, found with tla-ts</h1>
+  <p class="lede">
+    I moved the opencode checkout to the latest upstream commit and modeled three
+    concurrency-sensitive paths with <b>tla-ts</b>. Two models found defects that are still open.
+    One model found a refresh race that upstream has since guarded in its main path.
+  </p>
+  <div class="meta">
+    <span>2026-12-19</span>
+    <span>opencode core, session execution and file mutation</span>
+    <span>6 models, 1 live repro</span>
+    <span>2 open, 1 fixed upstream</span>
+  </div>
+</header>
+
+<section id="answer">
+  <h2><span class="num">01</span>Answer</h2>
+
+  <div class="callout risk">
+    <h3>Read this first</h3>
+    <p>
+      A file write can disappear when two tools touch the same file at the same time, and a
+      cancelled queued message can still start a model step. Both models found a short
+      counterexample, and the lock model is confirmed by a live repro with the real
+      <code>KeyedMutex</code>.
+    </p>
+  </div>
+
+  <div class="grid3">
+    <div class="stat"><span class="n">2</span><div class="l">Defects still open at the latest commit</div></div>
+    <div class="stat"><span class="n">1</span><div class="l">Refresh race, fixed upstream in the main path</div></div>
+    <div class="stat"><span class="n">5</span><div class="l">Steps in the shortest lost-write trace</div></div>
+  </div>
+
+  <p class="lede" style="margin-top:1.5rem">
+    The models are small on purpose. Each one keeps only the state that decides the
+    interleaving, and each action maps to a line in the real code. A model that passes says
+    nothing about the code outside its bounds, so the report separates what was checked from
+    what was not.
+  </p>
+</section>
+
+<section id="detail">
+  <h2><span class="num">02</span>Detail</h2>
+
+  <div class="card">
+    <div class="kickerline">
+      <span>F1</span>
+      <span class="tag" data-hue="alarm">data loss</span>
+      <span class="tag" data-hue="signal">user visible</span>
+    </div>
+    <h3>A direct write is lost inside an edit transaction</h3>
+    <p>
+      You ask the agent to change a file. In one reply it calls <code>edit</code> and
+      <code>write</code> on the same file. Both tools report success. One change is missing on
+      disk.
+    </p>
+    <p>
+      The <code>edit</code> and <code>patch</code> tools hold the process-global
+      <code>transactionLocks</code> for the whole read, prepare and write window
+      (<code>edit.ts:355</code>, <code>patch.ts:275</code>). The write path takes only the
+      per-Location <code>locks</code> (<code>file-mutation.ts:84</code>,
+      <code>file-write.ts:78</code>). The two lock families do not exclude each other, so a
+      write can commit between the edit's read and its write.
+    </p>
+    <p>
+      Tool calls in one step run in parallel fibers (<code>step.ts:120</code>), so this
+      interleaving needs no unusual setup.
+    </p>
+    <div class="codeblock"><button class="copy" type="button">copy</button><pre><code>Error: Invariant noLostWrite is violated.
+State 1: &lt;Initial predicate&gt;   content = 0, editPhase = &quot;idle&quot;
+State 2: &lt;editBegin&gt;          transactionLock = &quot;edit&quot;, editPhase = &quot;reading&quot;, editBase = 0
+State 3: &lt;writeBegin&gt;         writeLock = &quot;write&quot;
+State 4: &lt;writeCommit&gt;        content = 100, lostCandidate = 100, writeLock = &quot;free&quot;
+State 5: &lt;editWrite&gt;          content = 1, editPhase = &quot;writing&quot;
+</code></pre></div>
+    <p>
+      The shortest trace is four steps. The edit reads the file, the write commits, and the
+      edit writes back its stale copy. The write is gone.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="kickerline">
+      <span>F2</span>
+      <span class="tag" data-hue="signal">wasted turn</span>
+      <span class="tag" data-hue="flame">race</span>
+    </div>
+    <h3>A cancelled queued message still starts a step</h3>
+    <p>
+      The agent is busy. You send a message to run next, then cancel it. The agent still starts
+      a new turn with no new input, and you pay for the tokens.
+    </p>
+    <p>
+      At the idle boundary the runner reads <code>nextPromotable</code> inside the inbox lock
+      (<code>llm.ts:98</code>). Context preparation then runs outside the lock
+      (<code>llm.ts:189</code>). A cancel from another request can land there. The later
+      <code>promote</code> returns <code>0</code> (<code>inbox.ts:583</code>), but the code
+      treats only <code>undefined</code> as "a control owns this boundary"
+      (<code>llm.ts:197</code>). A zero result still returns <code>Ready</code>
+      (<code>llm.ts:203</code>) and <code>runStep</code> runs (<code>llm.ts:215</code>).
+    </p>
+    <div class="codeblock"><button class="copy" type="button">copy</button><pre><code>Error: Invariant noStepWithoutDelivery is violated.
+State 1: &lt;Initial predicate&gt;   inbox = &quot;empty&quot;, phase = &quot;idle&quot;, promoted = 0
+State 2: &lt;admit&gt;               inbox = &quot;queued&quot;
+State 3: &lt;check&gt;               phase = &quot;checked&quot;
+State 4: &lt;prepare&gt;             phase = &quot;preparing&quot;
+State 5: &lt;cancel&gt;              inbox = &quot;empty&quot;
+State 6: &lt;promote&gt;             promoted = 0, phase = &quot;promoting&quot;
+State 7: &lt;runStep&gt;             phase = &quot;stepped&quot;
+</code></pre></div>
+  </div>
+
+  <div class="card">
+    <div class="kickerline">
+      <span>F3</span>
+      <span class="tag" data-hue="sky">fixed in main path</span>
+      <span class="tag" data-hue="alarm">open elsewhere</span>
+    </div>
+    <h3>Two parallel OAuth refreshes can revoke the login</h3>
+    <p>
+      Two chats, or a chat and its subagent, run when the access token expires. Both refresh
+      with the same refresh token. A provider that rotates refresh tokens rejects the second
+      use, and a provider that detects reuse revokes the token family. Every request fails
+      until you sign in again.
+    </p>
+    <p>
+      <code>Integration.connection.resolve</code> had this shape at the commit I started from.
+      The latest commit guards it with <code>credentials.lock</code> and a re-read
+      (<code>integration.ts:696</code>). Two refresh sites still do not use that lock:
+      the Snowflake Cortex retry hook (<code>snowflake-cortex.ts:236</code>) and the MCP OAuth
+      token save (<code>mcp/oauth.ts</code>).
+    </p>
+    <div class="codeblock"><button class="copy" type="button">copy</button><pre><code>Error: Invariant familyStaysValid is violated.
+State 1: &lt;Initial predicate&gt;   stored = &quot;R1&quot;, provider = &quot;R1&quot;, family = &quot;valid&quot;
+State 2: &lt;read1&gt;               snapshot1 = &quot;R1&quot;
+State 3: &lt;read2&gt;               snapshot2 = &quot;R1&quot;
+State 4: &lt;refresh1&gt;            stored = &quot;R2&quot;, provider = &quot;R2&quot;
+State 5: &lt;refresh2&gt;            family = &quot;revoked&quot;
+</code></pre></div>
+    <p>
+      This finding is conditional. It needs a provider that rotates or revokes refresh
+      tokens. OpenAI and several MCP providers do. I did not confirm the Snowflake policy.
+    </p>
+  </div>
+</section>
+
+<section id="evidence">
+  <h2><span class="num">03</span>Evidence</h2>
+
+  <div class="checks">
+    <div class="check pass">
+      <span class="mark">PASS</span>
+      <div class="body"><b>Shared-lock control model.</b> <code>models/file-mutation-lock-fixed.ts</code> completes the search with no error, 24 states.
+        <p>This proves the counterexample comes from the lock split, not from the model's actions.</p>
+      </div>
+    </div>
+    <div class="check pass">
+      <span class="mark">PASS</span>
+      <div class="body"><b>Serialized-refresh control model.</b> <code>models/oauth-refresh-fixed.ts</code> completes with no error.</div>
+    </div>
+    <div class="check fail">
+      <span class="mark">FAIL</span>
+      <div class="body"><b>Lock split.</b> <code>models/file-mutation-lock.ts</code> breaks <code>noLostWrite</code> (exit 12).
+        The live repro with the real <code>KeyedMutex</code> and Effect 4.1.0 also fails.</div>
+    </div>
+    <div class="check fail">
+      <span class="mark">FAIL</span>
+      <div class="body"><b>Cancelled input.</b> <code>models/cancelled-queued-input.ts</code> breaks <code>noStepWithoutDelivery</code> (exit 12).</div>
+    </div>
+    <div class="check fail">
+      <span class="mark">FAIL</span>
+      <div class="body"><b>Refresh race.</b> <code>models/oauth-refresh.ts</code> breaks <code>familyStaysValid</code> (exit 12).</div>
+    </div>
+    <div class="check skip">
+      <span class="mark">SKIP</span>
+      <div class="body"><b>Live opencode test run.</b> The <code>ci</code> snapshot refused to ship the checkout because its test fixtures contain placeholder credentialed URLs. I did not rewrite 50 tracked files for one test.
+        <p>The models and the standalone repro are the evidence. No end-to-end session was driven.</p>
+      </div>
+    </div>
+  </div>
+
+  <h3>The live repro</h3>
+  <p>
+    The repro copies <code>keyed-mutex.ts</code> from the checkout, builds the two lock
+    families the same way <code>file-mutation.ts</code> does, and runs an edit and a write at
+    the same time.
+  </p>
+  <div class="codeblock"><button class="copy" type="button">copy</button><pre><code>$ npx tsx repro/repro.ts
+direct write completed: true
+final content: v0+edit
+BUG: the direct write was lost by the edit transaction
+repro_exit=1
+</code></pre></div>
+
+  <table>
+    <thead>
+      <tr><th>Model</th><th>Rule</th><th>Result</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>file-mutation-lock.ts</code></td><td><code>noLostWrite</code></td><td>violated</td></tr>
+      <tr><td><code>file-mutation-lock-fixed.ts</code></td><td><code>noLostWrite</code></td><td>passes, 24 states</td></tr>
+      <tr><td><code>oauth-refresh.ts</code></td><td><code>familyStaysValid</code></td><td>violated</td></tr>
+      <tr><td><code>oauth-refresh-fixed.ts</code></td><td><code>familyStaysValid</code></td><td>passes</td></tr>
+      <tr><td><code>cancelled-queued-input.ts</code></td><td><code>noStepWithoutDelivery</code></td><td>violated</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    All models and traces are in the public scratch repository
+    <code>AJ-505/tla-ts-opencode-audit</code>. Each run used
+    <code>tla@0.0.22</code> on a GitHub Actions runner, not on this machine.
+  </p>
+</section>
+
+<section id="risk">
+  <h2><span class="num">04</span>Risk</h2>
+
+  <ol class="risks">
+    <li>
+      <b>Silent data loss on a parallel tool call.</b>
+      <p class="risk-sub">A model that calls edit and write on one file in one reply can lose a change while both tools say they succeeded. The file on disk is the only source of truth, so the loss is invisible until someone reads the file. The lock split is at <code>file-mutation.ts:69</code>.</p>
+    </li>
+    <li>
+      <b>A wasted model step after a cancel.</b>
+      <p class="risk-sub">The step runs with the old context, so it costs tokens and can add a confusing assistant reply. The window is the context preparation between <code>llm.ts:98</code> and <code>llm.ts:190</code>.</p>
+    </li>
+    <li>
+      <b>Logout after a parallel refresh.</b>
+      <p class="risk-sub">The main resolve path is guarded now. The Snowflake retry hook and the MCP token save are not. A rotating provider can revoke the family there, and the user must sign in again.</p>
+    </li>
+  </ol>
+</section>
+
+<section id="next">
+  <h2><span class="num">05</span>Next</h2>
+
+  <div class="pathbox">
+    <h3>One action for the lost write</h3>
+    <p class="why">Make every mutation take the same key. Then add the missing test.</p>
+    <ol class="steps">
+      <li>Resolve one lock key for a path, and use it in both <code>withLock</code> and the write path.</li>
+      <li>Hold that key for the whole mutation, including the formatter and the BOM sync.</li>
+      <li>Add a test like the existing one at <code>file-mutation.test.ts:113</code>, but hold a <code>withLock</code> transaction and assert that <code>write</code> waits.</li>
+    </ol>
+    <div class="verdict">
+      <div class="good"><b>Good:</b> the new test fails on the current code and passes after the change.</div>
+      <div class="bad"><b>Broken:</b> the direct write completes while the transaction holds the path.</div>
+    </div>
+  </div>
+
+  <p>
+    For the cancelled input, treat <code>promoted === 0</code> as <code>Complete</code> when
+    neither <code>force</code> nor a continuation is set.
+  </p>
+</section>
+
+<footer>
+  <p>
+    Scope. The audit covers three modeled paths in opencode core, not the whole product.
+    Verified with tla-ts <code>0.0.22</code> on GitHub Actions, and with a live repro that
+    uses the real <code>KeyedMutex</code> and Effect <code>4.1.0</code>. Audited checkout:
+    <code>/home/abasiono/.t3/worktrees/opencode/7089d47b-660682e46287e7ed</code> at
+    <code>ae0655e1a2</code>, upstream <code>ace4bbdf1e</code>, on 2026-12-19. Report file:
+    <code>report-tla-ts-opencode.html</code>.
+  </p>
+</footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var bar = document.getElementById("progress");
+  var pageMax = function () {
+    return document.documentElement.scrollHeight - window.innerHeight;
+  };
+  var paintProgress = function () {
+    var max = pageMax();
+    bar.style.width = (max > 0 ? (window.scrollY / max) * 100 : 0) + "%";
+  };
+  window.addEventListener("scroll", paintProgress, { passive: true });
+  window.addEventListener("resize", paintProgress);
+  paintProgress();
+
+  Array.prototype.forEach.call(document.querySelectorAll(".codeblock .copy"), function (button) {
+    button.addEventListener("click", function () {
+      var block = button.parentElement.querySelector("code");
+      if (!block) return;
+      var text = block.textContent;
+      var done = function (ok) {
+        var was = button.textContent;
+        button.textContent = ok ? "copied" : "press ctrl+c";
+        setTimeout(function () { button.textContent = was; }, 1200);
+      };
+      var fallback = function () {
+        var area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.top = "-1000px";
+        document.body.appendChild(area);
+        area.select();
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+        document.body.removeChild(area);
+        done(ok);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+      } else {
+        fallback();
+      }
+    });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll("table"), function (table) {
+    if (table.parentElement && table.parentElement.classList.contains("tablewrap")) return;
+    var wrap = document.createElement("div");
+    wrap.className = "tablewrap";
+    table.parentNode.insertBefore(wrap, table);
+    wrap.appendChild(table);
+  });
+
+  var shotFigures = [].slice.call(document.querySelectorAll("figure.shot"));
+  if (shotFigures.length) {
+    var pad = function (n) { return n < 10 ? "0" + n : String(n); };
+    var svg = function (d) { return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>"; };
+    var ICON = {
+      prev: svg('<path d="m10 3-5 5 5 5"/>'),
+      next: svg('<path d="m6 3 5 5-5 5"/>'),
+      close: svg('<path d="M4 4l8 8M12 4l-8 8"/>'),
+      zoom: svg('<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5M7 5v4M5 7h4"/>')
+    };
+    var items = shotFigures.map(function (fig, i) {
+      var img = fig.querySelector("img");
+      var title = fig.querySelector(".shot-title");
+      var desc = fig.querySelector(".shot-desc");
+      var caption = fig.querySelector("figcaption");
+      var verdict = fig.getAttribute("data-verdict");
+      var open = document.createElement("button");
+      open.type = "button";
+      open.className = "shot-open";
+      open.setAttribute("aria-label", "Open screenshot " + (i + 1) + " of " + shotFigures.length + ": " + (title ? title.textContent : img.alt));
+      var frame = document.createElement("span");
+      frame.className = "shot-frame";
+      frame.innerHTML = '<span class="shot-n">' + pad(i + 1) + '</span><span class="shot-zoom">' + ICON.zoom + "View</span>";
+      fig.insertBefore(open, img);
+      frame.appendChild(img);
+      open.appendChild(frame);
+      var markTall = function () { if (img.naturalHeight > img.naturalWidth * 1.1) img.classList.add("tall"); };
+      if (img.complete) markTall(); else img.addEventListener("load", markTall);
+      if (verdict && caption) {
+        var chip = document.createElement("span");
+        chip.className = "verdict-chip " + verdict;
+        chip.textContent = verdict;
+        caption.insertBefore(chip, caption.firstChild);
+      }
+      open.addEventListener("click", function () { openViewer(i); });
+      if (caption) caption.addEventListener("click", function () { openViewer(i); });
+      return { button: open, src: img.currentSrc || img.src, alt: img.alt, title: title ? title.textContent : img.alt, desc: desc ? desc.textContent : "", verdict: verdict };
+    });
+
+    var viewer = document.createElement("div");
+    viewer.className = "lightbox";
+    viewer.hidden = true;
+    viewer.setAttribute("role", "dialog");
+    viewer.setAttribute("aria-modal", "true");
+    viewer.setAttribute("aria-label", "Screenshot viewer");
+    viewer.innerHTML =
+      '<div class="lb-top"><span class="lb-count" aria-live="polite"></span>' +
+      '<span class="lb-keys"><kbd>&larr;</kbd><kbd>&rarr;</kbd> browse <kbd>Z</kbd> zoom <kbd>Esc</kbd> close</span>' +
+      '<button class="lb-btn lb-close" type="button" aria-label="Close the viewer">' + ICON.close + "</button></div>" +
+      '<div class="lb-stage"><button class="lb-btn lb-nav lb-prev" type="button" aria-label="Previous screenshot">' + ICON.prev + "</button>" +
+      '<img alt=""><button class="lb-btn lb-nav lb-next" type="button" aria-label="Next screenshot">' + ICON.next + "</button></div>" +
+      '<div class="lb-side"><span class="verdict-chip" hidden></span><div class="lb-title" role="heading" aria-level="2"></div><p class="lb-desc"></p>' +
+      '<div class="lb-meta"><span><kbd>&larr;</kbd><kbd>&rarr;</kbd> previous and next</span><span><kbd>Z</kbd> or click the image to see it at full size</span><span><kbd>Esc</kbd> close</span></div></div>' +
+      '<div class="lb-strip" aria-label="All screenshots"></div>';
+    document.body.appendChild(viewer);
+
+    var stage = viewer.querySelector(".lb-stage");
+    var big = stage.querySelector("img");
+    var strip = viewer.querySelector(".lb-strip");
+    var closeBtn = viewer.querySelector(".lb-close");
+    var chipEl = viewer.querySelector(".lb-side .verdict-chip");
+    strip.innerHTML = items.map(function (it, i) {
+      return '<button type="button" data-i="' + i + '" aria-label="Screenshot ' + (i + 1) + ": " + it.title.replace(/"/g, "&quot;") + '"><img src="' + it.src.replace(/"/g, "&quot;") + '" alt="" loading="lazy" decoding="async"></button>';
+    }).join("");
+    if (items.length < 2) {
+      strip.hidden = true;
+      [].forEach.call(viewer.querySelectorAll(".lb-nav"), function (b) { b.hidden = true; });
+    }
+
+    var current = 0;
+    var swapToken = 0;
+    var returnFocus = null;
+    var reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    var show = function (i) {
+      current = (i + items.length) % items.length;
+      var it = items[current];
+      stage.classList.remove("zoomed");
+      var token = ++swapToken;
+      var settle = function () { if (token === swapToken) big.classList.remove("swap"); };
+      big.classList.add("swap");
+      big.onload = settle;
+      big.onerror = settle;
+      big.src = it.src;
+      big.alt = it.alt;
+      if (big.complete) requestAnimationFrame(settle);
+      viewer.querySelector(".lb-count").innerHTML = pad(current + 1) + " <small>/ " + pad(items.length) + "</small>";
+      viewer.querySelector(".lb-title").textContent = it.title;
+      viewer.querySelector(".lb-desc").textContent = it.desc;
+      chipEl.hidden = !it.verdict;
+      chipEl.className = "verdict-chip " + (it.verdict || "");
+      chipEl.textContent = it.verdict || "";
+      [].forEach.call(strip.children, function (b, k) {
+        b.setAttribute("aria-current", String(k === current));
+        if (k === current) b.scrollIntoView({ block: "nearest", inline: "nearest" });
+      });
+      [current - 1, current + 1].forEach(function (k) { new Image().src = items[(k + items.length) % items.length].src; });
+    };
+
+    var openViewer = function (i) {
+      returnFocus = items[i].button;
+      viewer.hidden = false;
+      document.body.classList.add("lb-lock");
+      show(i);
+      requestAnimationFrame(function () { viewer.classList.add("open"); });
+      closeBtn.focus({ preventScroll: true });
+    };
+
+    var closeViewer = function () {
+      if (viewer.hidden) return;
+      viewer.classList.remove("open");
+      document.body.classList.remove("lb-lock");
+      setTimeout(function () { viewer.hidden = true; }, reduced.matches ? 0 : 200);
+      var back = items[current].button || returnFocus;
+      if (back) back.focus({ preventScroll: true });
+      if (back) back.scrollIntoView({ block: "nearest" });
+    };
+
+    var toggleZoom = function () { stage.classList.toggle("zoomed"); };
+
+    viewer.querySelector(".lb-prev").addEventListener("click", function () { show(current - 1); });
+    viewer.querySelector(".lb-next").addEventListener("click", function () { show(current + 1); });
+    closeBtn.addEventListener("click", closeViewer);
+    big.addEventListener("click", toggleZoom);
+    strip.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-i]");
+      if (b) show(Number(b.getAttribute("data-i")));
+    });
+    stage.addEventListener("click", function (e) { if (e.target === stage) closeViewer(); });
+
+    var swipeX = null, swipeY = 0;
+    stage.addEventListener("pointerdown", function (e) { if (e.pointerType !== "mouse") { swipeX = e.clientX; swipeY = e.clientY; } });
+    stage.addEventListener("pointerup", function (e) {
+      if (swipeX === null || stage.classList.contains("zoomed")) { swipeX = null; return; }
+      var dx = e.clientX - swipeX, dy = e.clientY - swipeY;
+      swipeX = null;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) show(current + (dx < 0 ? 1 : -1));
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (viewer.hidden || e.altKey || e.ctrlKey || e.metaKey) return;
+      var k = e.key;
+      if (k === "Escape") { e.preventDefault(); closeViewer(); }
+      else if (k === "ArrowRight") { e.preventDefault(); show(current + 1); }
+      else if (k === "ArrowLeft") { e.preventDefault(); show(current - 1); }
+      else if (k === "Home") { e.preventDefault(); show(0); }
+      else if (k === "End") { e.preventDefault(); show(items.length - 1); }
+      else if (k === "z" || k === "Z") { e.preventDefault(); toggleZoom(); }
+      else if (k === "Tab") {
+        var focusable = [].filter.call(viewer.querySelectorAll("button"), function (b) { return !b.hidden && b.offsetParent !== null; });
+        var first = focusable[0], last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        else if (!viewer.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+      }
+    });
+  }
+
+  var links = [].slice.call(document.querySelectorAll('nav a[href^="#"]'));
+  var targets = links
+    .map(function (a) { return document.querySelector(a.getAttribute("href")); })
+    .filter(Boolean);
+
+  var spy = function () {
+    var probe = 120;
+    var active = -1;
+    for (var i = 0; i < targets.length; i++) {
+      if (targets[i].getBoundingClientRect().top - probe <= 0) active = i;
+    }
+    links.forEach(function (a, i) {
+      if (i === active) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
+    });
+  };
+
+  var queued = false;
+  window.addEventListener("scroll", function () {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () { queued = false; spy(); paintProgress(); });
+  }, { passive: true });
+
+  spy();
+})();
+</script>
+</body>
+</html>

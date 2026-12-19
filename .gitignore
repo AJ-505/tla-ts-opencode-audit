@@ -1,0 +1,4 @@
+node_modules
+.tla-tmp
+*.tla
+*.cfg

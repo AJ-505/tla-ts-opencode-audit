@@ -13,6 +13,7 @@ let editPhase: "idle" | "reading" | "writing" | "done" = "idle";
 let editBase = 0;
 // Content produced by a write that landed while the edit held a stale read.
 let lostCandidate = -1;
+let writes = 0;
 
 export const editBegin = () => {
   if (transactionLock !== "free" || editPhase !== "idle") return;
@@ -41,7 +42,8 @@ export const writeBegin = () => {
 };
 
 export const writeCommit = () => {
-  if (writeLock !== "write") return;
+  if (writeLock !== "write" || writes >= 2) return;
+  writes += 1;
   content = content + 100;
   if (editPhase === "reading") lostCandidate = content;
   writeLock = "free";

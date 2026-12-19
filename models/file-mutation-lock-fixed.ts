@@ -1,5 +1,5 @@
-// The same model with one change: the direct write also honors the
-// transaction lock, so the edit's read/prepare/write window is exclusive.
+// The same model with one change: both mutations take the same lock for their
+// whole operation, so neither can read while the other is in flight.
 
 let content = 0;
 let transactionLock: "free" | "edit" = "free";
@@ -9,7 +9,7 @@ let editBase = 0;
 let lostCandidate = -1;
 
 export const editBegin = () => {
-  if (transactionLock !== "free" || editPhase !== "idle") return;
+  if (transactionLock !== "free" || writeLock !== "free" || editPhase !== "idle") return;
   transactionLock = "edit";
   editBase = content;
   editPhase = "reading";

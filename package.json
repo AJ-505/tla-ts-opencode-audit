@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "devDependencies": {
+    "effect": "4.0.1",
     "tla": "0.0.22",
+    "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   }
 }
